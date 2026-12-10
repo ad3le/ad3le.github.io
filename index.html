@@ -143,13 +143,6 @@
   .node text{pointer-events:none;font-family:var(--sans);fill:#11151b}
   .empty{color:var(--muted);text-align:center;padding:30px 10px}
   .tip{font-size:12.5px;color:var(--muted);margin:10px 2px 0}
-  .modalback{position:fixed;inset:0;background:#000a;display:none;place-items:center;padding:18px;z-index:50}
-  .modalback.open{display:grid}
-  .modal{background:var(--panel);border:1px solid var(--edge);border-radius:14px;max-width:440px;width:100%;padding:18px;box-shadow:0 20px 50px #000a}
-  .modal h2{margin:0 0 4px;font-family:var(--mono);font-size:15px;letter-spacing:.04em}
-  .modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
-  .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-  .msg-ok{color:var(--green)} .msg-err{color:#f3a39b}
 </style>
 
 <div class="wrap">
@@ -162,7 +155,6 @@
       <div class="iobtns">
         <button class="btn-ghost btn-small" id="loadBtn" title="Re-open a story file you exported earlier and keep editing it">Open story</button>
         <button class="btn-small" id="exportBtn" title="Download a copy of this story">Export</button>
-        <button class="btn-primary btn-small" id="submitBtn">Submit for approval</button>
         <input type="file" id="fileIn" accept=".json,application/json" hidden>
       </div>
     </div>
@@ -186,32 +178,8 @@
   <main id="view"></main>
 </div>
 
-<div class="modalback" id="submitModal">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="smTitle">
-    <h2 id="smTitle">Send for approval</h2>
-    <p class="hint" id="smDesc" style="margin:0 0 12px"></p>
-    <label class="hint" for="smMsg">Add a note (optional)</label>
-    <textarea id="smMsg" placeholder="Anything you'd like to say to the curator…" style="min-height:60px"></textarea>
-    <input class="hp" id="smHp" tabindex="-1" autocomplete="off" aria-hidden="true" placeholder="Leave empty">
-    <div id="smStatus" class="hint" style="margin-top:10px"></div>
-    <div class="row">
-      <button class="btn-ghost btn-small" id="smCancel">Cancel</button>
-      <button class="btn-primary btn-small" id="smSend">Send</button>
-    </div>
-  </div>
-</div>
-
 <script>
 "use strict";
-
-/* ============================================================
-   SUBMIT FOR APPROVAL — paste your form address between the quotes.
-   Free option: make a form at formspree.io, copy its endpoint,
-   e.g.  https://formspree.io/f/abcdwxyz
-   Until you do, the Submit button explains it's not switched on yet.
-   ============================================================ */
-const SUBMIT_ENDPOINT = "PASTE_YOUR_FORM_ENDPOINT_HERE";
-const SUBMIT_CONFIGURED = /^https?:\/\//.test(SUBMIT_ENDPOINT);
 
 const LINE_WIDTH = 32;
 const SLOT = ["1","2","3"];
@@ -615,55 +583,6 @@ document.getElementById("fileIn").addEventListener("change",e=>{
   const f=e.target.files[0]; if(!f)return; const r=new FileReader();
   r.onload=()=>{ try{ importStory(JSON.parse(r.result)); }catch(err){ alert("Couldn't read that file."); } };
   r.readAsText(f); e.target.value=""; });
-
-// ---------- submit for approval ----------
-function openSubmit(){
-  const v=validate();
-  if(v.issues.length && !confirm(`This story still has ${v.issues.length} thing(s) to fix. Send it anyway?`)) return;
-  document.getElementById("smDesc").textContent =
-    `Send “${state.title||"Untitled"}” by ${state.author||"(no name)"} to the curator for review.`;
-  document.getElementById("smMsg").value="";
-  document.getElementById("smHp").value="";
-  const st=document.getElementById("smStatus"), send=document.getElementById("smSend");
-  st.className="hint"; st.textContent=""; send.disabled=false; send.textContent="Send";
-  if(!SUBMIT_CONFIGURED){
-    st.className="hint msg-err";
-    st.textContent="Submitting isn't switched on yet — the owner needs to add a form address in the code (SUBMIT_ENDPOINT). For now, use Export and send the file.";
-    send.disabled=true;
-  }
-  document.getElementById("submitModal").classList.add("open");
-}
-function closeSubmit(){ document.getElementById("submitModal").classList.remove("open"); }
-async function doSubmit(){
-  if(document.getElementById("smHp").value){ closeSubmit(); return; }  // honeypot: silently drop bots
-  const st=document.getElementById("smStatus"), send=document.getElementById("smSend");
-  send.disabled=true; send.textContent="Sending…"; st.className="hint"; st.textContent="";
-  try{
-    const payload={
-      title: state.title||"Untitled",
-      author: state.author||"(no name)",
-      message: document.getElementById("smMsg").value||"",
-      submitted: new Date().toLocaleString(),
-      story: JSON.stringify(toMachineJSON(), null, 2),
-      _gotcha: ""
-    };
-    const res=await fetch(SUBMIT_ENDPOINT,{method:"POST",
-      headers:{"Content-Type":"application/json","Accept":"application/json"},
-      body:JSON.stringify(payload)});
-    if(!res.ok) throw new Error("HTTP "+res.status);
-    st.className="hint msg-ok"; st.textContent="✓ Sent! The curator will review it soon.";
-    send.textContent="Sent";
-    setTimeout(closeSubmit,1500);
-  }catch(err){
-    st.className="hint msg-err";
-    st.textContent="Couldn't send ("+err.message+"). Check your connection, or Export and send the file instead.";
-    send.disabled=false; send.textContent="Try again";
-  }
-}
-document.getElementById("submitBtn").addEventListener("click",openSubmit);
-document.getElementById("smCancel").addEventListener("click",closeSubmit);
-document.getElementById("smSend").addEventListener("click",doSubmit);
-document.getElementById("submitModal").addEventListener("click",e=>{ if(e.target.id==="submitModal") closeSubmit(); });
 
 state = loadSaved() || demoStory(); syncHeader(); render();
 </script>
